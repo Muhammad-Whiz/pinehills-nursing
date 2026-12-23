@@ -1,0 +1,244 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ─── CMS Admin & Auth ────────────────────────────────────────
+model Admin {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String
+  passwordHash String
+  role         String    @default("editor") // "owner" | "editor" | "viewer"
+  avatarUrl    String?
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  sessions     Session[]
+  activityLogs ActivityLog[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  adminId   String
+  admin     Admin    @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  ip        String?
+  userAgent String?
+  createdAt DateTime @default(now())
+}
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  adminId   String?
+  admin     Admin?   @relation(fields: [adminId], references: [id], onDelete: SetNull)
+  action    String
+  entity    String?
+  entityId  String?
+  detail    String?
+  createdAt DateTime @default(now())
+}
+
+// ─── Academic Programs ────────────────────────────────────────
+model Program {
+  id             String  @id @default(cuid())
+  slug           String  @unique
+  title          String
+  shortTitle     String?
+  department     String // "nursing" | "allied-health"
+  category       String? // e.g. "NURSING" | "ALLIED HEALTH"
+  degreeType     String? // "Degree" | "Diploma"
+  duration       String
+  durationYears  Float?
+  overview       String
+  heroImage      String?
+  cardImage      String?
+  accentImage    String?
+  sortOrder      Int     @default(0)
+  published      Boolean @default(true)
+  featured       Boolean @default(false)
+
+  // Eligibility (JSON string array)
+  eligibility    String  @default("[]")
+  qualification  String?
+  minMarks       Int?
+  ageMin         Int?
+  ageMax         Int?
+  genderNote     String?
+
+  // JSON string arrays
+  careers        String  @default("[]")
+  whyChoose      String  @default("[]")
+  highlights     String  @default("[]")
+
+  // Fee summary
+  totalFee       Int?
+  admissionFee   Int?
+  tuitionFee     Int?
+  feeNote        String?
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  applications    Application[]
+}
+
+// ─── Fee semester breakdown ───────────────────────────────────
+model FeeStructure {
+  id           String  @id @default(cuid())
+  programSlug  String
+  programTitle String
+  // JSON: { semesters: [{name, total}], rows: [{particular, values[], total}], grandTotal }
+  data         String
+  updatedNote  String?
+  updatedAt    DateTime @updatedAt
+  createdAt    DateTime @default(now())
+
+  @@unique([programSlug])
+}
+
+// ─── News / Journal ───────────────────────────────────────────
+model NewsArticle {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  excerpt     String?
+  content     String   @default("")
+  coverImage  String?
+  category    String   @default("Insight")
+  author      String   @default("Pine Hills Editorial")
+  readMinutes Int      @default(4)
+  published   Boolean  @default(true)
+  featured    Boolean  @default(false)
+  publishedAt DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// ─── Gallery ──────────────────────────────────────────────────
+model GalleryImage {
+  id          String   @id @default(cuid())
+  title       String
+  caption     String?
+  url         String
+  category    String   @default("Campus") // Campus | Clinical | Students | Events | Facilities
+  aspectRatio String   @default("landscape") // landscape | portrait | square
+  sortOrder   Int      @default(0)
+  published   Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// ─── Leadership / People ──────────────────────────────────────
+model LeadershipMember {
+  id          String   @id @default(cuid())
+  name        String
+  role        String
+  roleGroup   String   @default("leadership") // leadership | bogs | qec | faculty
+  photoUrl    String?
+  message     String?
+  messageExcerpt String?
+  sortOrder   Int      @default(0)
+  published   Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// ─── Applications (student) ───────────────────────────────────
+model Application {
+  id            String   @id @default(cuid())
+  applicationNo String   @unique
+  fullName      String
+  email         String
+  phone         String
+  cnic          String?
+  dob           String?
+  gender        String?
+  address       String?
+  city          String?
+  programId     String?
+  program       Program? @relation(fields: [programId], references: [id], onDelete: SetNull)
+  programSlug   String?
+  programTitle  String?
+  qualification String?
+  marksObtained Int?
+  guardianName  String?
+  guardianPhone String?
+  message       String?
+  status        String   @default("new") // new | reviewing | accepted | rejected | waitlisted
+  source        String   @default("website")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+// ─── Contact messages ─────────────────────────────────────────
+model ContactMessage {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  phone     String?
+  subject   String?
+  message   String
+  status    String   @default("new") // new | read | replied | archived
+  createdAt DateTime @default(now())
+}
+
+// ─── Career applications ──────────────────────────────────────
+model CareerApplication {
+  id        String   @id @default(cuid())
+  fullName  String
+  email     String
+  phone     String
+  subject   String? // teaching subject
+  cnic      String?
+  address   String?
+  experience String?
+  cvUrl     String?
+  cvName    String?
+  status    String   @default("new")
+  createdAt DateTime @default(now())
+}
+
+// ─── Site settings (key-value) ────────────────────────────────
+model SiteSetting {
+  key       String   @id
+  value     String
+  group     String   @default("general")
+  updatedAt DateTime @updatedAt
+}
+
+// ─── Stats ────────────────────────────────────────────────────
+model Stat {
+  id      String  @id @default(cuid())
+  label   String
+  value   String
+  prefix  String?
+  suffix  String?
+  note    String?
+  sortOrder Int   @default(0)
+  published Boolean @default(true)
+}
+
+// ─── Admission events / schedule ──────────────────────────────
+model AdmissionEvent {
+  id        String   @id @default(cuid())
+  intake    String   // "Fall 2025" | "Spring 2026"
+  title     String
+  date      String
+  note      String?
+  sortOrder Int      @default(0)
+}
+
+// ─── Announcements ticker ─────────────────────────────────────
+model Announcement {
+  id        String   @id @default(cuid())
+  text      String
+  link      String?
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+}
